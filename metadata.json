@@ -1,0 +1,6 @@
+{
+  "name": "my decoder",
+  "description": "Fast offline multi-tap keypad number-to-text decoder and encoder with interactive keypad, token breakdown, and history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
