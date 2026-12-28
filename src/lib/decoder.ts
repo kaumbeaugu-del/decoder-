@@ -1,5 +1,15 @@
 export type DecoderMode = 'decode' | 'encode';
 
+export type CipherMethodId =
+  | 't9'
+  | 'emoji'
+  | 'aes'
+  | 'invisible'
+  | 'morse'
+  | 'binhex'
+  | 'shift'
+  | 'base64';
+
 export interface TokenBreakdown {
   source: string;
   output: string;
@@ -10,11 +20,13 @@ export interface TranslationResult {
   output: string;
   tokens: TokenBreakdown[];
   unknownCount: number;
+  error?: string;
 }
 
 export interface HistoryEntry {
   id: string;
   mode: DecoderMode;
+  methodId?: CipherMethodId;
   input: string;
   output: string;
   createdAt: number;
@@ -27,7 +39,7 @@ export interface KeypadKey {
   codes: string[];
 }
 
-// Exact dictionary matching my_decoder_v.1.0__5c6fbbf6.py
+// Original v1 dictionary preserved verbatim for 100% backward compatibility
 export const NUM_TO_ENG: Record<string, string> = {
   '2': 'A',
   '22': 'B',
@@ -74,75 +86,8 @@ export const KEYPAD_KEYS: KeypadKey[] = [
 ];
 
 export const SAMPLE_DECODE_INPUT = '44,33,555,555,666,0,9,666,777,555,3';
-export const SAMPLE_ENCODE_INPUT = 'MY DECODER';
+export const SAMPLE_ENCODE_INPUT = 'MY DECODER 2026! 🔐';
 
-export function decodeNumbers(rawInput: string): TranslationResult {
-  const trimmed = rawInput.trim();
-  if (!trimmed) {
-    return {output: '', tokens: [], unknownCount: 0};
-  }
-
-  const rawTokens = trimmed.split(',');
-  const tokens: TokenBreakdown[] = [];
-  let unknownCount = 0;
-
-  for (const part of rawTokens) {
-    const clean = part.trim();
-    if (!clean && rawTokens.length > 1) {
-      tokens.push({source: '∅', output: '?', unknown: true});
-      unknownCount += 1;
-      continue;
-    }
-    const mapped = NUM_TO_ENG[clean];
-    if (mapped === undefined) {
-      tokens.push({source: clean, output: '?', unknown: true});
-      unknownCount += 1;
-    } else {
-      tokens.push({source: clean, output: mapped, unknown: false});
-    }
-  }
-
-  return {
-    output: tokens.map((t) => t.output).join(''),
-    tokens,
-    unknownCount,
-  };
-}
-
-export function encodeText(rawInput: string): TranslationResult {
-  const normalized = rawInput.trim().toUpperCase();
-  if (!normalized) {
-    return {output: '', tokens: [], unknownCount: 0};
-  }
-
-  const tokens: TokenBreakdown[] = [];
-  let unknownCount = 0;
-
-  for (const char of normalized) {
-    const mapped = ENG_TO_NUM[char];
-    if (mapped === undefined) {
-      tokens.push({source: char, output: '?', unknown: true});
-      unknownCount += 1;
-    } else {
-      tokens.push({source: char, output: mapped, unknown: false});
-    }
-  }
-
-  return {
-    output: tokens.map((t) => t.output).join(','),
-    tokens,
-    unknownCount,
-  };
-}
-
-export function translate(input: string, mode: DecoderMode): TranslationResult {
-  return mode === 'decode' ? decodeNumbers(input) : encodeText(input);
-}
-
-/**
- * Checks whether the input string looks more like comma-separated keypad codes
- * than plain English text (used only for optional smart hints, never overriding user choice).
- */
 export function looksLikeCode(input: string): boolean {
   const trimmed = input.trim();
   if (!trimmed) return false;
@@ -156,7 +101,9 @@ export function playKeypadTone(digit: string, enabled: boolean): void {
   if (!enabled || typeof window === 'undefined') return;
   try {
     if (!audioCtx) {
-      const Ctx = window.AudioContext || (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext;
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as {webkitAudioContext: typeof AudioContext}).webkitAudioContext;
       if (!Ctx) return;
       audioCtx = new Ctx();
     }

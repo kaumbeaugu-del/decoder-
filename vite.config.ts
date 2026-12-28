@@ -36,6 +36,15 @@ export default defineConfig(() => {
           scope: '/',
           prefer_related_applications: false,
           categories: ['utilities', 'productivity'],
+          share_target: {
+            action: '/',
+            method: 'GET',
+            params: {
+              title: 'title',
+              text: 'text',
+              url: 'url',
+            },
+          },
           shortcuts: [
             {
               name: 'Decode Numbers',
